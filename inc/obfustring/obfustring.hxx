@@ -8,37 +8,32 @@ namespace obfustring
 {
 
 //─── base class ───────────────────────────────────────────────────────────────
-//holds encrypted bytes and the key pointer/length; decryption logic lives here
+//decryption logic only - no pointers stored, no UB from member init order
 class EncryptedStringBase
 {
 public:
-    std::string Decrypt() const;
-
-protected:
-    const uint8_t* _data;
-    std::size_t    _size;
-    const uint8_t* _key;
-    std::size_t    _keyLen;
-
-    constexpr EncryptedStringBase(const uint8_t* data, std::size_t size,
-                                  const uint8_t* key,  std::size_t keyLen)
-        : _data(data), _size(size), _key(key), _keyLen(keyLen)
-    {
-    }
+    //takes the encrypted bytes and key by pointer/length at call time,
+    //both are already fully constructed by the time Decrypt() is called
+    static std::string Decrypt(const uint8_t* data, std::size_t size,
+                               const uint8_t* key,  std::size_t keyLen);
 };
 
 //─── storage subclass (shared by both variants) ───────────────────────────────
-//N = ciphertext length, KN = key length
+//owns the encrypted byte array and key; N = ciphertext length, KN = key length
 template<std::size_t N, std::size_t KN>
 class EncryptedString : public EncryptedStringBase
 {
 public:
     constexpr EncryptedString(const std::array<uint8_t, N>&  ciphertext,
                               const std::array<uint8_t, KN>& key)
-        : EncryptedStringBase(_encrypted.data(), N, _key.data(), KN),
-          _encrypted(ciphertext),
-          _key(key)
+        : _encrypted(ciphertext), _key(key)
     {
+    }
+
+    std::string Decrypt() const
+    {
+        return EncryptedStringBase::Decrypt(_encrypted.data(), N,
+                                            _key.data(), KN);
     }
 
 private:
